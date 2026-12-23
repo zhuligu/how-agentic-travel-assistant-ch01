@@ -1,0 +1,17 @@
+# 密钥与本地环境
+.env
+.env.local
+*.key
+
+# 运行产物与轨迹
+runs/
+__pycache__/
+*.py[cod]
+
+# 文章与自测报告（非实现代码）
+wechat_article.html
+wechat_article.txt
+test_report.html
+
+# WorkBuddy 内部元数据
+*.miora

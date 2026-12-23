@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旅行规划助手 · Agent Loop</title>
+<style>
+  :root {
+    --bg: #f3f6fa;
+    --panel: #ffffff;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --accent: #0f766e;
+    --accent-soft: #e6f5f2;
+    --blue: #2563eb;
+    --blue-soft: #eaf1ff;
+    --warn: #b45309;
+    --warn-soft: #fff7e6;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  header {
+    background: linear-gradient(120deg, #0f766e 0%, #155e75 55%, #1d4ed8 100%);
+    color: #fff; padding: 20px 28px;
+  }
+  .header-inner { max-width: 1440px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-icon {
+    width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,.16);
+    display: grid; place-items: center; font-size: 22px; border: 1px solid rgba(255,255,255,.25);
+  }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: .3px; }
+  .brand p { margin: 2px 0 0; font-size: 12px; opacity: .85; }
+  .header-notice { margin-top: 10px; color: rgba(255,255,255,.92); font-size: 12.5px; line-height: 1.6; }
+  .header-notice #configMsg { display: flex; flex-direction: column; gap: 3px; }
+  .header-notice .notice-seg { display: block; }
+  .header-notice code { background: rgba(255,255,255,.16); color: #fff; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 10px 14px; margin-bottom: 16px;
+  }
+  .toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 20px 28px 36px; }
+  .layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .card + .card { margin-top: 16px; }
+  .task-card { margin-bottom: 16px; }
+  .card-head {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #fafbfd;
+  }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+  .card-head .hint { font-size: 11px; color: var(--muted); }
+  .card-body { padding: 14px 16px; }
+  label.field { display: block; font-size: 12px; font-weight: 600; color: #475569; margin: 0 0 6px; }
+  textarea {
+    width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 11px;
+    font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, "PingFang SC", monospace;
+    color: var(--ink); background: #fcfdff; resize: vertical; outline: none; transition: border-color .15s;
+  }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  #docA, #docB, #task { border: 1.5px solid #94a3b8; background: #fff; }
+  #docA:hover, #docB:hover, #task:hover { border-color: #64748b; }
+  #docA:focus, #docB:focus, #task:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  #docA { min-height: 148px; }
+  #docB { min-height: 178px; }
+  #task { min-height: 92px; }
+  .field-group + .field-group { margin-top: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    border: 1px solid var(--border); background: #fff; color: var(--ink);
+    border-radius: 8px; padding: 8px 13px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all .15s;
+  }
+  button:hover { border-color: #cbd5e1; background: #f8fafc; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.ghost { background: transparent; color: var(--accent); border-color: #99f6e4; }
+  button.ghost:hover { background: var(--accent-soft); }
+  .meta-bar {
+    display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: #fafbfd; font-size: 12px; color: var(--muted);
+  }
+  .meta-bar b { color: var(--ink); font-weight: 600; }
+  .tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--border); background: #fff; }
+  .tab {
+    border: none; background: transparent; padding: 11px 14px; border-radius: 0; font-size: 13px;
+    color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab:hover { background: #f8fafc; color: var(--ink); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+  .tab .badge {
+    display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent); font-size: 11px;
+  }
+  .pane { padding: 20px 24px; min-height: 460px; }
+  .pane[hidden] { display: none; }
+  .empty { text-align: center; color: var(--muted); padding: 96px 20px; }
+  .empty .icon { font-size: 40px; opacity: .55; }
+  .empty h3 { margin: 12px 0 6px; color: var(--ink); font-size: 15px; }
+  .empty p { margin: 0; font-size: 13px; }
+  .demo-banner {
+    background: var(--warn-soft); border: 1px solid #fde68a; color: var(--warn);
+    padding: 9px 13px; border-radius: 8px; font-size: 12.5px; font-weight: 600; margin-bottom: 16px;
+  }
+  .md h1 { font-size: 21px; margin: 20px 0 10px; }
+  .md h2 { font-size: 17px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); color: #0f766e; }
+  .md h3 { font-size: 15px; margin: 16px 0 8px; }
+  .md p { margin: 9px 0; }
+  .md ul, .md ol { margin: 8px 0; padding-left: 22px; }
+  .md li { margin: 4px 0; }
+  .md blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); color: #115e59; border-radius: 0 6px 6px 0; }
+  .md table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  .md th, .md td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+  .md th { background: #f8fafc; font-weight: 700; }
+  .md code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .md a { color: var(--blue); text-decoration: none; }
+  .md a:hover { text-decoration: underline; }
+  .round { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+  .round-head { padding: 9px 14px; background: #f8fafc; font-size: 12.5px; font-weight: 700; color: #334155; }
+  .call { padding: 10px 14px; border-top: 1px solid var(--border); }
+  .call-title { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; font-weight: 700; }
+  .tag.read { background: var(--blue-soft); color: var(--blue); }
+  .tag.search { background: var(--accent-soft); color: var(--accent); }
+  .call pre {
+    margin: 8px 0 0; padding: 9px 11px; background: #f8fafc; border: 1px solid var(--border);
+    border-radius: 7px; font: 11.5px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all;
+    max-height: 220px; overflow: auto;
+  }
+  details summary { cursor: pointer; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .src-item { padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px; margin-bottom: 9px; }
+  .src-item a { color: var(--blue); font-weight: 600; text-decoration: none; word-break: break-all; }
+  .src-item a:hover { text-decoration: underline; }
+  .src-item .url { font-size: 11.5px; color: var(--muted); word-break: break-all; margin-top: 3px; }
+  .error { background: var(--danger-soft); border: 1px solid #fecaca; color: var(--danger); padding: 11px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
+  .success { background: var(--accent-soft); border: 1px solid #99f6e4; color: var(--accent); padding: 9px 13px; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px; }
+  .foot { margin-top: 16px; font-size: 12px; color: var(--muted); text-align: center; }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(15,118,110,.25); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .wrap { padding: 14px; } header { padding: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">🧭</div>
+      <div>
+        <h1>旅行规划助手</h1>
+        <p>按《How Agentic》1.3 节实现 · Agent Loop / 本地资料读取 / 网页检索 / 可溯源行程</p>
+      </div>
+    </div>
+  </div>
+  <div class="header-inner header-notice" id="configNotice">
+    <span id="configMsg">正在读取配置状态…</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="toolbar" role="toolbar" aria-label="快捷操作">
+    <div class="toolbar-group">
+      <button class="ghost" id="btnDemoTop" type="button">载入演示示例</button>
+      <button class="ghost" id="btnResetHangzhou" type="button">恢复演示示例</button>
+      <button class="ghost" id="btnSaveDocs" type="button">保存任务修改</button>
+      <button class="ghost" id="btnRun" type="button">开始规划</button>
+      <button class="ghost" id="btnDownload" type="button">下载方案</button>
+    </div>
+  </div>
+
+  <section class="card task-card">
+    <div class="card-body">
+      <label class="field" for="task">本次任务 · 任务描述</label>
+      <textarea id="task" spellcheck="false"></textarea>
+    </div>
+  </section>
+
+  <div class="layout">
+    <!-- 左栏：资料 -->
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <h2>本地资料（模型按需读取）</h2>
+          <span class="hint">对应 documents/A.md、B.md</span>
+        </div>
+        <div class="card-body">
+          <div class="field-group">
+            <label class="field" for="docA">A.md · 旅行偏好</label>
+            <textarea id="docA" spellcheck="false"></textarea>
+          </div>
+          <div class="field-group">
+            <label class="field" for="docB">B.md · 行程约束</label>
+            <textarea id="docB" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 右栏：结果展示 -->
+    <section class="card">
+      <div class="card-head">
+        <h2>规划结果</h2>
+        <span class="hint">区分「查到的信息 / 估算 / 需核实」，不订票不预约</span>
+      </div>
+      <div class="meta-bar" id="metaBar">
+        <span>状态：<b id="metaStatus">待运行</b></span>
+        <span>工具调用：<b id="metaTools">-</b></span>
+        <span>网页搜索：<b id="metaSearches">-</b></span>
+        <span>输出目录：<b id="metaRun">-</b></span>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-tab="answer" type="button">行程方案</button>
+        <button class="tab" data-tab="trace" type="button">执行轨迹 <span class="badge" id="traceBadge">0</span></button>
+        <button class="tab" data-tab="sources" type="button">来源链接 <span class="badge" id="sourceBadge">0</span></button>
+      </div>
+      <div class="pane">
+        <div id="errorBox" class="error" hidden></div>
+        <div id="successBox" class="success" hidden></div>
+
+        <div id="pane-answer" class="md">
+          <div class="empty" id="emptyAnswer">
+            <div class="icon">🗺️</div>
+            <h3>还没有生成行程</h3>
+          </div>
+          <div id="answerContent" hidden></div>
+        </div>
+
+        <div id="pane-trace" hidden></div>
+        <div id="pane-sources" hidden></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot">
+    隐私说明：密钥仅从服务端 <code>.env</code> 读取，前端不接触密钥；每次运行在 <code>runs/&lt;时间戳&gt;/</code> 保留 answer.md 与 messages.json。
+  </div>
+</div>
+
+<script>
+let state = { config: null, defaultTask: "", defaultDocs: {}, answer: "", trace: [], sources: [], demo: false, runDir: null };
+let hangzhouDocs = { "A.md": "", "B.md": "" };
+
+const $ = (id) => document.getElementById(id);
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function safeUrl(u) {
+  try { const p = new URL(u); return (p.protocol === "http:" || p.protocol === "https:") ? p.href : ""; }
+  catch (e) { return ""; }
+}
+function inlineMd(text) {
+  let s = escapeHtml(text);
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, label, url) => {
+    const href = safeUrl(url);
+    return href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
+  });
+  return s;
+}
+function markdownToHtml(md) {
+  const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    // 标题
+    const h = line.match(/^(#{1,3})\s+(.*)$/);
+    if (h) { out.push(`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`); i++; continue; }
+    // 引用
+    if (line.startsWith("> ")) {
+      const buf = [];
+      while (i < lines.length && lines[i].startsWith("> ")) { buf.push(lines[i].slice(2)); i++; }
+      out.push(`<blockquote>${inlineMd(buf.join(" "))}</blockquote>`);
+      continue;
+    }
+    // 表格
+    if (line.trim().startsWith("|") && i + 1 < lines.length && /^\|[\s:|-]+\|$/.test(lines[i + 1].trim())) {
+      const split = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const headers = split(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) { rows.push(split(lines[i])); i++; }
+      out.push("<table><thead><tr>" + headers.map((c) => `<th>${inlineMd(c)}</th>`).join("") +
+        "</tr></thead><tbody>" + rows.map((r) => "<tr>" + r.map((c) => `<td>${inlineMd(c)}</td>`).join("") + "</tr>").join("") +
+        "</tbody></table>");
+      continue;
+    }
+    // 列表
+    const ul = line.match(/^\s*[-*]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+\.\s+(.*)$/);
+    if (ul || ol) {
+      const ordered = Boolean(ol);
+      const items = [];
+      while (i < lines.length) {
+        const m = ordered ? lines[i].match(/^\s*\d+\.\s+(.*)$/) : lines[i].match(/^\s*[-*]\s+(.*)$/);
+        if (!m) break;
+        items.push(`<li>${inlineMd(m[1])}</li>`);
+        i++;
+      }
+      out.push(`<${ordered ? "ol" : "ul"}>` + items.join("") + `</${ordered ? "ol" : "ul"}>`);
+      continue;
+    }
+    // 普通段落
+    const buf = [line];
+    i++;
+    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|> |\||\s*[-*]\s|\s*\d+\.\s)/.test(lines[i])) {
+      buf.push(lines[i]); i++;
+    }
+    out.push(`<p>${inlineMd(buf.join(" "))}</p>`);
+  }
+  return out.join("\n");
+}
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const data = await res.json().catch(() => ({ ok: false, error: "返回内容不是合法 JSON" }));
+  if (!res.ok || data.ok === false) {
+    const err = new Error(data.error || `请求失败（HTTP ${res.status}）`);
+    err.missing = data.missing;
+    throw err;
+  }
+  return data;
+}
+function showError(msg) {
+  $("errorBox").textContent = msg;
+  $("errorBox").hidden = false;
+  $("successBox").hidden = true;
+}
+function showSuccess(msg) {
+  $("successBox").textContent = msg;
+  $("successBox").hidden = false;
+  $("errorBox").hidden = true;
+}
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  ["answer", "trace", "sources"].forEach((t) => { $("pane-" + t).hidden = (t !== name); });
+}
+function renderResult(data) {
+  $("errorBox").hidden = true;
+  $("successBox").hidden = true;
+  state.answer = data.answer || "";
+  state.trace = data.trace || [];
+  state.sources = data.sources || [];
+  state.demo = Boolean(data.demo);
+  state.runDir = data.run_dir || null;
+
+  $("metaStatus").textContent = state.demo ? "演示样例" : "已完成";
+  $("metaTools").textContent = data.counts ? data.counts.tools : "-";
+  $("metaSearches").textContent = data.counts ? data.counts.searches : "-";
+  $("metaRun").textContent = state.runDir || "（演示，无运行目录）";
+  $("traceBadge").textContent = state.trace.length;
+  $("sourceBadge").textContent = state.sources.length;
+
+  const content = $("answerContent");
+  content.innerHTML = (state.demo ? `<div class="demo-banner">${escapeHtml(data.notice || "演示样例 · 非实时检索结果")}</div>` : "") +
+    markdownToHtml(state.answer);
+  $("emptyAnswer").hidden = true;
+  content.hidden = false;
+
+  // 执行轨迹
+  const tracePane = $("pane-trace");
+  if (!state.trace.length) {
+    tracePane.innerHTML = `<div class="empty"><p>本次运行没有工具调用轨迹。</p></div>`;
+  } else {
+    tracePane.innerHTML = state.trace.map((r) => {
+      const calls = (r.calls || []).map((c) => {
+        const kind = c.name === "read_document" ? "read" : "search";
+        return `<div class="call">
+          <div class="call-title"><span class="tag ${kind}">${escapeHtml(c.name)}</span><span>${escapeHtml(JSON.stringify(c.args || {}))}</span></div>
+          <details><summary>查看工具结果</summary><pre>${escapeHtml(JSON.stringify(c.result, null, 2))}</pre></details>
+        </div>`;
+      }).join("");
+      const note = r.answer ? `<div class="call"><div class="call-title"><span class="tag read">最终回答</span><span>${escapeHtml(r.answer)}</span></div></div>` : "";
+      return `<div class="round"><div class="round-head">第 ${r.round} 次模型调用 · ${(r.calls || []).length} 个工具请求</div>${calls}${note}</div>`;
+    }).join("");
+  }
+
+  // 来源链接
+  const srcPane = $("pane-sources");
+  if (!state.sources.length) {
+    srcPane.innerHTML = `<div class="empty"><div class="icon">🔗</div><h3>暂无实际检索来源</h3><p>${state.demo ? "演示模式不发起真实搜索，故无来源链接。" : "本次回答未引用网页搜索结果；如需来源，请确认搜索服务可用后重新运行。"}</p></div>`;
+  } else {
+    srcPane.innerHTML = state.sources.map((s) => {
+      const href = safeUrl(s.url);
+      return `<div class="src-item"><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.title || s.url)}</a><div class="url">${escapeHtml(s.url)}</div></div>`;
+    }).join("");
+  }
+}
+async function loadStatus() {
+  const data = await api("/api/status");
+  state.config = data.config;
+  state.defaultTask = data.default_task;
+  state.defaultDocs = data.documents;
+  hangzhouDocs = { ...data.documents };
+  $("docA").value = hangzhouDocs["A.md"];
+  $("docB").value = hangzhouDocs["B.md"];
+  $("task").value = state.defaultTask;
+  const ready = data.config.ready;
+  const limits = "搜索 ≤4 次 · 工具 ≤8 次 · 模型 ≤6 轮";
+  const status = ready
+    ? "四项配置已就绪，可直接调用模型与 Tavily 搜索生成真实行程"
+    : "未检测到完整配置，请在项目根目录创建 <code>.env</code> 并填写 " +
+      data.config.missing.map((m) => `<code>${escapeHtml(m)}</code>`).join("、");
+  const guide = ready
+    ? "点击「载入演示示例」先预览界面效果；或点击「开始规划」生成行程；或修改任务描述、本地资料后再点击「开始规划」生成行程。"
+    : "配置 <code>.env</code> 后点击「开始规划」；或点击「载入演示示例」先预览界面效果。";
+  $("configMsg").innerHTML = [status, limits, guide]
+    .map((s) => `<div class="notice-seg">${s}</div>`).join("");
+}
+async function runPlan() {
+  const btn = $("btnRun");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>正在运行 Agent Loop…';
+  $("errorBox").hidden = true;
+  try {
+    const data = await api("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        "A.md": $("docA").value,
+        "B.md": $("docB").value,
+        task: $("task").value,
+      }),
+    });
+    renderResult(data);
+    showSuccess("规划完成，已保存 answer.md 与 messages.json 到运行目录。");
+    switchTab("answer");
+  } catch (err) {
+    if (err.missing && err.missing.length) {
+      showError("配置不完整，缺少：" + err.missing.join("、") + "。可先点击「载入演示示例」预览界面。");
+    } else {
+      showError(err.message);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "开始规划";
+  }
+}
+async function loadDemo() {
+  $("errorBox").hidden = true;
+  const data = await api("/api/demo");
+  renderResult(data);
+  switchTab("answer");
+}
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+  $("btnRun").addEventListener("click", runPlan);
+  $("btnDemoTop").addEventListener("click", loadDemo);
+  $("btnResetHangzhou").addEventListener("click", () => {
+    $("docA").value = hangzhouDocs["A.md"];
+    $("docB").value = hangzhouDocs["B.md"];
+    $("task").value = state.defaultTask;
+    showSuccess("已恢复演示示例资料（杭州两日游）。");
+  });
+  $("btnSaveDocs").addEventListener("click", async () => {
+    try {
+      await api("/api/docs", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ "A.md": $("docA").value, "B.md": $("docB").value }),
+      });
+      showSuccess("已保存任务修改到 documents/A.md 与 documents/B.md。");
+    } catch (err) { showError(err.message); }
+  });
+  $("btnDownload").addEventListener("click", () => {
+    if (!state.answer) { showError("请先运行规划或载入演示示例。"); return; }
+    const blob = new Blob([state.answer], { type: "text/markdown;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = state.demo ? "hangzhou-demo-answer.md" : "travel-answer.md";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  loadStatus().catch((err) => showError("无法连接本地服务：" + err.message));
+});
+</script>
+</body>
+</html>
