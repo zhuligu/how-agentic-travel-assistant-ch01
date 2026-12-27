@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from .harness import ROOT, TASK, config_status, run_once, summarize_trace
+from .model_client import load_config
 from .demo import DEMO_ANSWER, DEMO_NOTICE, DEMO_TRACE
 
 WEB_DIR = ROOT / "web"
