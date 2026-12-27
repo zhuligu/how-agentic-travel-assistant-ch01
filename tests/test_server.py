@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from travel_agent.core import ENV_NAMES
+from travel_agent.model_client import ENV_NAMES
 from travel_agent.server import create_server
 
 
@@ -24,7 +24,7 @@ class TestWebServer(unittest.TestCase):
         for k in ENV_NAMES:
             os.environ.pop(k, None)
         # 隔离项目真实 .env，避免已配置密钥时「未配置」用例失败
-        cls.env_patcher = mock.patch("travel_agent.core._find_env_file", return_value=None)
+        cls.env_patcher = mock.patch("travel_agent.model_client._find_env_file", return_value=None)
         cls.env_patcher.start()
         cls.server = create_server("127.0.0.1", 0)
         cls.port = cls.server.server_address[1]
