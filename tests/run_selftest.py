@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from travel_agent.core import MAX_MODEL_CALLS, MAX_SEARCHES, MAX_TOOL_CALLS, SYSTEM, TOOLS
+from travel_agent.harness import MAX_MODEL_CALLS, MAX_SEARCHES, MAX_TOOL_CALLS, SYSTEM, TOOLS
 
 K = 3
 REPORT = ROOT / "test_report.html"
@@ -55,10 +55,27 @@ def static_scan():
                 hits.append(f"{f.name}: {label}")
     checks.append(("无硬编码密钥", not hits, "；".join(hits) if hits else "源码与前端均未发现真实密钥"))
 
-    core = (ROOT / "travel_agent" / "core.py").read_text(encoding="utf-8")
-    checks.append(("路径越界防护 is_relative_to", "path.is_relative_to(base)" in core, "read_document 限定资料目录内"))
-    checks.append(("模型调用禁止重定向", "class NoRedirect" in core, "NoRedirect 防止密钥被转发"))
-    checks.append(("工具结果脱敏", "不将可能含请求信息" in core, "搜索服务异常原文不回传模型"))
+    pkg = ROOT / "travel_agent"
+    modules = ("loop.py", "model_client.py", "registry.py", "documents.py", "search.py", "harness.py")
+    checks.append(("模块化结构齐全",
+                   all((pkg / name).is_file() for name in modules) and not (pkg / "core.py").exists(),
+                   ", ".join(modules)))
+    documents = (pkg / "documents.py").read_text(encoding="utf-8")
+    model_client = (pkg / "model_client.py").read_text(encoding="utf-8")
+    search = (pkg / "search.py").read_text(encoding="utf-8")
+    loop = (pkg / "loop.py").read_text(encoding="utf-8")
+    harness = (pkg / "harness.py").read_text(encoding="utf-8")
+    checks.append(("路径越界防护 is_relative_to", "path.is_relative_to(base)" in documents,
+                   "read_document 限定资料目录内"))
+    checks.append(("模型调用禁止重定向", "class NoRedirect" in model_client,
+                   "NoRedirect 防止密钥被转发"))
+    checks.append(("工具结果脱敏", "搜索服务请求失败" in search and "secret" not in search,
+                   "搜索服务异常原文不回传模型"))
+    checks.append(("循环不依赖具体工具", "registry" not in loop and "tool_call_id" in loop,
+                   "loop.py 只依赖 model(messages) 与 run_tool(call)"))
+    checks.append(("工具定义由登记表提供给模型",
+                   "tools=registry.definitions()" in harness and "registry.execute" in harness,
+                   "harness.py 组装 ToolRegistry 并接入循环"))
     checks.append(("限额与规格一致",
                    (MAX_MODEL_CALLS, MAX_TOOL_CALLS, MAX_SEARCHES) == (6, 8, 4),
                    f"模型 {MAX_MODEL_CALLS} / 工具 {MAX_TOOL_CALLS} / 搜索 {MAX_SEARCHES}"))
@@ -69,9 +86,9 @@ def static_scan():
     checks.append(("前端零外部 CDN", "cdn." not in (ROOT / "web" / "index.html").read_text(encoding="utf-8").lower(),
                    "单文件 HTML 离线可用"))
     checks.append(("规格文件存在", (ROOT / "agent_spec.yaml").is_file(), "agent_spec.yaml"))
-    checks.append(("README 七段齐全", all(
+    checks.append(("README 五段齐全", all(
         any(line.startswith("#") and kw in line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines())
-        for kw in ("这是什么", "快速开始", "能力清单", "输出样例", "配置与工具", "限制与边界", "维护说明")
+        for kw in ("快速开始", "本章新增了什么", "运行留痕", "前端能力", "安全边界")
     ) if (ROOT / "README.md").is_file() else False, "README.md 段落标题检查"))
     return checks
 
