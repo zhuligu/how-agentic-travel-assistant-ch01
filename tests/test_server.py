@@ -93,6 +93,28 @@ class TestWebServer(unittest.TestCase):
         self.assertEqual(set(data["missing"]), set(ENV_NAMES))
         self.assertTrue(data["demo_available"])
 
+    def test_run_endpoint_with_config(self):
+        fake = {
+            "ok": True,
+            "answer": "## 行程建议",
+            "messages": [{"role": "system", "content": "SYSTEM"},
+                         {"role": "user", "content": "安排杭州两日游"},
+                         {"role": "assistant", "content": "## 行程建议"}],
+            "trace": [{"round": 1, "calls": [], "answer": "## 行程建议"}],
+            "sources": [{"title": "官方", "url": "https://example.org/official"}],
+            "counts": {"model_calls": 1, "tools": 0, "searches": 0},
+            "run_dir": "20261227-000000-000000",
+        }
+        with mock.patch("travel_agent.server.config_status", return_value={"ready": True, "missing": []}), \
+             mock.patch("travel_agent.server.load_config", return_value={"TAVILY_API_KEY": "t"}), \
+             mock.patch("travel_agent.server.run_once", return_value=fake) as run:
+            status, data = self._post("/api/run", {"task": "安排杭州两日游"})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["answer"], "## 行程建议")
+        self.assertEqual(data["run_dir"], "20261227-000000-000000")
+        run.assert_called_once()
+
     def test_path_traversal_rejected(self):
         for path in ("/api/runs/..%2Fmain.py/answer.md", "/api/runs/bad%20name/answer.md",
                      "/api/runs/ok/../../main.py"):
