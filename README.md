@@ -19,15 +19,16 @@ python3 -X utf8 -m travel_agent.server --port 8765
 命令行方式：
 
 ```bash
-python3 -X utf8 main.py
+python3 -X utf8 main.py                                          # 命令行跑一次真实行程
 python3 -X utf8 main.py --task "读取 A.md 与 B.md，安排成都三日游" --docs ./my_docs
-python3 -X utf8 main.py --server --port 8765
+python3 -X utf8 main.py --env ../travel-agent-ch02/.env            # 指定其他 .env 文件
+python3 -X utf8 main.py --server --port 8765                       # 启动 HTML 交互界面
 python3 -X utf8 tests/run_selftest.py                             # unittest + 静态合规扫描，生成 test_report.html
 ```
 
 `.env` 支持放在本目录或上一级目录；也可用 `--env` 指定路径。四项配置中 `BOOK_BASE_URL` 需兼容 OpenAI Chat Completions，`BOOK_MODEL` 需支持 Function Calling。
 
-`--server` 与 `--env` 的完整用法、配置查找顺序、组合边界与排障清单见 [CLI_GUIDE.md](CLI_GUIDE.md)（另有 [HTML 版](CLI_GUIDE.html) 便于预览）。
+注意 `--server` 启动的 Web 服务按默认规则查找 `.env`，`--env` 只作用于命令行运行路径；完整用法、配置查找顺序、组合边界与排障清单见 [CLI_GUIDE.md](CLI_GUIDE.md)（另有 [HTML 版](CLI_GUIDE.html) 便于预览）。
 
 真实提问示例：
 
@@ -37,7 +38,7 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 
 ## 本章新增了什么
 
-模块划分与第 2~4 章保持一致：`loop.py`、`model_client.py`、`registry.py`、`documents.py`、`search.py`、`harness.py`、`server.py`、`demo.py`，`agent_loop` 与工具实现彻底解耦。
+模块划分与第 2~4 章保持一致：`loop.py`、`model_client.py`、`registry.py`、`documents.py`、`search.py`、`harness.py`、`server.py`、`demo.py`，`agent_loop` 与工具实现彻底解耦。基础模块复用 `zhuligu/how-agentic-travel-assistant-ch02` 的实现，仅把限额调回第 1 章口径（模型 6 轮 / 工具 8 次 / 搜索 4 次、四项必需配置），第 2 章才引入的 MCP、Skill、行程版本控制等能力不在此列。
 
 | 组件 | 位置 | 作用 |
 | --- | --- | --- |
@@ -81,8 +82,9 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 
 ## 前端能力
 
-- 未配置 `.env` 时可「载入演示示例」预览界面，演示内容明确标注「非实时检索结果」
-- 编辑任务与资料目录（A.md / B.md）后运行，查看最终回复与执行轨迹
+- 未配置 `.env` 时可「载入演示示例」预览界面，演示内容明确标注「非实时检索结果」；配置齐全后「开始规划」走真实模型与 Tavily
+- 整行「本次任务」+ 上下排列的「本地资料（模型按需读取）」与「规划结果」，宽屏下两张卡片同宽；资料区 A.md / B.md 并排，窄屏自动降单列
+- 编辑任务与资料目录（A.md / B.md）后运行，查看最终回复与执行轨迹；「执行轨迹」「来源链接」为独立标签页
 - 执行轨迹由 `messages.json` 还原，逐轮呈现模型调用与工具结果
 - 配置状态与调用限额由 `/api/status` 提供，运行记录可在 `/api/runs` 中回看
 
@@ -94,4 +96,8 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 不回答与旅行规划无关的问题，越界时回复「该需求超出旅行规划助手的范围，我只负责依据资料与公开信息制定行程建议」；信息不足时回复「该信息需核实，请在出发前通过官方渠道确认；我不代为预约或声称已确认当天开放情况」。
 提示词与代码层约束不能替代平台侧网关、沙箱与权限体系；密钥仅由服务端 `.env` 注入，前端与日志均不接触真实密钥。
 
-维护说明：要修改这个 Agent，请改 `agent_spec.yaml` 后同步更新 `travel_agent/harness.py` 中的 `SYSTEM` / `TASK` 与 `loop.py` / `registry.py` / `search.py` 中的限额常量，并重跑 `python3 -X utf8 tests/run_selftest.py`，确认 `test_report.html` 中 pass^k 与静态扫描全过。自测中的六维分数仅为工程初筛，真实模型输出质量需在配置 `.env` 后人工校准。
+维护说明：要修改这个 Agent，请改 `agent_spec.yaml` 后同步更新 `travel_agent/harness.py` 中的 `SYSTEM` / `TASK` 与 `loop.py` / `registry.py` / `search.py` 中的限额常量，并重跑 `python3 -X utf8 tests/run_selftest.py`，确认 `test_report.html` 中 pass^k 与静态扫描全过。当前为 35 项单元测试 × 3 轮零失败 + 13 项静态扫描全通过；静态扫描会核对模块结构、循环不依赖具体工具、登记表接入、限额与规格一致等。自测中的六维分数仅为工程初筛，真实模型输出质量需在配置 `.env` 后人工校准。
+
+已实测：命令行 `--env` 与 Web `/api/run` 均可完成真实规划（3 轮模型调用 / 6 次工具调用 / 12 条来源链接），轨迹与文档 1.3.4 的四次调用示例一致；异常中断时 `finally` 仍保留 `messages.json` 与 `trace.json`。
+
+文档索引：`CLI_GUIDE.md`（`--server` / `--env` 用法与排障）、`agent_spec.yaml`（规格真相源）、`README.md`（本文）。
