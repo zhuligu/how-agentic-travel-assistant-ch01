@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旅行规划助手 · --server 与 --env 用法说明</title><style>
+body{margin:0;padding:28px 16px;background:#f4f7fb;color:#1f2329;
+font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1080px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:30px 36px}
+h1{font-size:24px;color:#1e3a8a;margin:0 0 14px;border-bottom:3px solid #1d4ed8;padding-bottom:10px}
+h2{font-size:19px;color:#1e3a8a;margin:30px 0 12px;border-left:4px solid #1d4ed8;padding-left:10px}
+h3{font-size:16px;color:#1d4ed8;margin:22px 0 8px}
+p{margin:0 0 13px;text-align:justify}ul{padding-left:22px}li{margin-bottom:6px}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:13.5px}
+th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#eff6ff;color:#1e3a8a;font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:#fafcff}
+code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:1px 5px;font:12.5px Consolas,monospace}
+pre{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;overflow:auto;font:13px/1.6 Consolas,monospace}
+blockquote{margin:12px 0;padding:8px 14px;background:#fffbeb;border-left:3px solid #f59e0b;color:#78350f}
+strong{color:#1e3a8a}
+</style></head><body><main>
+<h1><code>--server</code> 与 <code>--env</code> 用法说明</h1>
+<p>适用版本：第 1 章模块化重构后的 <code>travel-agent-ch01</code>（<code>zhuligu/how-agentic-travel-assistant-ch01</code>）。 所有示例均在项目根目录执行；<code>-X utf8</code> 用于保证 Windows 终端正确输出中文。</p>
+<p>速查：</p>
+<pre>python -X utf8 main.py --env ../travel-agent-ch02/.env      # 指定配置，跑一次真实行程
+python -X utf8 main.py --server --port 8765                  # 启动本地 HTML 界面</pre>
+<p>一句话结论：<code>--env</code> 只作用于<strong>命令行运行路径</strong>；<code>--server</code> 启动的 Web 服务不读取 <code>--env</code>，而是按默认规则查找 <code>.env</code>。两者同时传入时，<code>--env</code> 会被忽略（见「组合用法」）。</p>
+<h2>1. 参数总览</h2>
+<table><thead><tr><th>参数</th><th>默认值</th><th>作用</th><th>生效路径</th></tr></thead><tbody><tr><td><code>--env PATH</code></td><td>无</td><td>指定 <code>.env</code> 文件路径</td><td>仅命令行运行；<code>--server</code> 路径不读取</td></tr><tr><td><code>--server</code></td><td>关闭</td><td>启动本地 Web 界面，进入 <code>serve_forever()</code> 后不再执行命令行规划</td><td>单独分支</td></tr><tr><td><code>--port N</code></td><td><code>8765</code></td><td>Web 服务监听端口</td><td>仅 <code>--server</code></td></tr><tr><td><code>--task TEXT</code></td><td><code>harness.TASK</code>（杭州两日游）</td><td>本次用户任务描述</td><td>仅命令行运行</td></tr><tr><td><code>--docs DIR</code></td><td><code>documents/</code></td><td>资料目录，读取其中的 <code>A.md</code> / <code>B.md</code></td><td>仅命令行运行</td></tr></tbody></table>
+<p><code>main.py</code> 的分支顺序是：先判断 <code>args.server</code>，命中就启动服务并 <code>return</code>；否则才 <code>config_report(args.env)</code> → <code>load_config(args.env)</code> → <code>run_once(...)</code>。</p>
+<h2>2. <code>--env</code>：指定配置文件</h2>
+<h3>2.1 四项必需配置</h3>
+<p><code>.env</code> 为 <code>KEY=VALUE</code> 文本，可由 <code>.env.example</code> 复制得到：</p>
+<pre>BOOK_BASE_URL=https://api.example.com/v1   # 兼容 OpenAI Chat Completions 的接口地址
+BOOK_API_KEY=...                          # 模型服务密钥
+BOOK_MODEL=...                            # 需支持 Function Calling
+TAVILY_API_KEY=...                        # 网页搜索服务密钥</pre>
+<p>四项全部必需，缺任意一项 <code>load_config()</code> 抛 <code>ValueError("请在 .env 中填写：...")</code>；<code>config_status()</code> 只返回变量名，不返回密钥值。</p>
+<h3>2.2 查找顺序与优先级</h3>
+<table><thead><tr><th>场景</th><th>读取方式</th></tr></thead><tbody><tr><td>传了 <code>--env PATH</code></td><td>只解析该路径；文件不存在则报 <code>指定的 .env 文件不存在：...</code></td></tr><tr><td>未传 <code>--env</code></td><td>依次查找 <code>项目根/.env</code>、<code>项目父目录/.env</code>；装了 <code>python-dotenv</code> 优先用 <code>load_dotenv(override=False)</code>，否则用标准库解析</td></tr></tbody></table>
+<p>优先级：<strong>进程里已有的环境变量 &gt; 指定的 <code>.env</code> &gt; 自动查找到的 <code>.env</code></strong>。<code>_parse_env_file</code> 不会覆盖已存在的环境变量，所以 <code>export BOOK_MODEL=xxx</code> 会盖过文件里的值。</p>
+<p>注意 <code>config_status(env_path)</code> 返回的 <code>env_file</code> 字段始终是自动查找的结果，不代表 <code>--env</code> 指定的那个文件；它只用于前端展示，不影响实际读取。</p>
+<h3>2.3 常用示例</h3>
+<pre># 用同系列 ch02 的配置跑一次（不改动 ch01 目录）
+python -X utf8 main.py --env ../travel-agent-ch02/.env
+
+# 指定配置 + 自定义任务 + 自定义资料
+python -X utf8 main.py --env ../travel-agent-ch02/.env \
+  --task "读取 A.md 与 B.md，安排成都三日游" --docs ./my_docs
+
+# 只检查配置是否齐全（不发起模型调用）
+python -X utf8 -c "from travel_agent.model_client import config_status; print(config_status('../travel-agent-ch02/.env'))"</pre>
+<p>正常输出形如：</p>
+<pre>本次输出目录： .../travel-agent-ch01/runs/20261227-104010-601946
+模型调用：3 轮，工具调用：6 次
+&lt;完整行程方案&gt;</pre>
+<p>运行留痕写入 <code>runs/&lt;时间戳&gt;/</code>：<code>answer.md</code>、<code>messages.json</code>、<code>trace.json</code>、<code>documents/</code> 资料快照。无论成功或异常，<code>finally</code> 都会保留 <code>messages.json</code> 与 <code>trace.json</code>。</p>
+<h2>3. <code>--server</code>：启动本地 Web 界面</h2>
+<h3>3.1 启动与访问</h3>
+<pre>python -X utf8 main.py --server                 # 默认 8765
+python -X utf8 main.py --server --port 8766     # 换端口
+python -X utf8 -m travel_agent.server --port 8765   # 等价写法</pre>
+<p>打开 http://127.0.0.1:8765/ ，<code>Ctrl+C</code> 停止。服务只监听 <code>127.0.0.1</code>，不对外暴露。</p>
+<p>端口占用时不会静默失败，而是提示：</p>
+<pre>端口 127.0.0.1:8765 已被占用：服务可能已在运行，直接访问 http://127.0.0.1:8765 即可；
+或改用 --port 8766 启动，或先停止占用该端口的进程。</pre>
+<h3>3.2 配置状态与两种模式</h3>
+<p>Web 服务端 <code>config_status()</code> 不带参数，按默认规则查找 <code>.env</code>，结果由 <code>/api/status</code> 的 <code>config</code> 字段返回：</p>
+<table><thead><tr><th>状态</th><th>前端表现</th></tr></thead><tbody><tr><td><code>ready: False</code></td><td>点「载入演示示例」走 <code>/api/demo</code>，明确标注「演示样例 · 非实时检索结果」，不含虚构来源链接</td></tr><tr><td><code>ready: True</code></td><td>点「开始规划」走 <code>/api/run</code>，真实调用模型与 Tavily，返回行程、轨迹、来源与调用计数</td></tr></tbody></table>
+<p>想让 Web 进入真实模式，把 <code>.env</code> 放到项目根目录（或父目录）后重启服务即可。<code>.env</code> 已在 <code>.gitignore</code> 中，不会被推送到仓库。</p>
+<h3>3.3 接口一览</h3>
+<table><thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead><tbody><tr><td>GET</td><td><code>/</code>、<code>/index.html</code></td><td>单文件 HTML 前端</td></tr><tr><td>GET</td><td><code>/api/status</code></td><td>配置就绪状态、默认任务、A.md / B.md 内容、最近运行目录</td></tr><tr><td>GET</td><td><code>/api/demo</code></td><td>演示样例（4 轮轨迹，无来源链接）</td></tr><tr><td>GET</td><td><code>/api/runs</code></td><td>最近 20 个运行目录</td></tr><tr><td>GET</td><td><code>/api/runs/&lt;id&gt;/&lt;file&gt;</code></td><td>读取 <code>answer.md</code> / <code>messages.json</code> / <code>trace.json</code>，带路径白名单</td></tr><tr><td>POST</td><td><code>/api/run</code></td><td>真实规划；未配置返回 412 并附 <code>missing</code> 列表</td></tr><tr><td>POST</td><td><code>/api/docs</code></td><td>把界面编辑的 A.md / B.md 保存到 <code>documents/</code></td></tr></tbody></table>
+<h2>4. 组合用法与边界</h2>
+<table><thead><tr><th>命令</th><th>结果</th></tr></thead><tbody><tr><td><code>--env PATH</code></td><td>生效，命令行真实运行</td></tr><tr><td><code>--server --env PATH</code></td><td><code>--env</code> <strong>不生效</strong>，<code>--server</code> 分支提前返回；服务仍按默认查找 <code>.env</code></td></tr><tr><td><code>--server --port N</code></td><td>生效，换端口启动</td></tr><tr><td><code>--env PATH --task ... --docs ...</code></td><td>全部生效</td></tr><tr><td><code>--task ...</code>（无 <code>--server</code>）</td><td>生效，但仍要求配置齐全</td></tr></tbody></table>
+<p><code>--server --env</code> 的替代方案（任选其一）：</p>
+<p>1. 把 <code>.env</code> 复制到项目根目录，再 <code>--server</code>（推荐，前端 <code>/api/status</code> 会显示实际路径）； 2. 在启动命令前用 shell 注入环境变量，例如 <code>BOOK_MODEL=xxx python -X utf8 main.py --server</code>，因 <code>_parse_env_file</code> 不覆盖已有变量； 3. 直接改 <code>create_server()</code> 之前调用 <code>config_report(args.env)</code>，使 <code>--server</code> 也支持该参数（当前版本未实现）。</p>
+<h2>5. 本次实测记录</h2>
+<table><thead><tr><th>场景</th><th>结果</th></tr></thead><tbody><tr><td>无 <code>.env</code> 启动 <code>--server</code></td><td><code>/api/status</code> 返回 <code>ready: False</code>，<code>missing</code> 为 <code>BOOK_BASE_URL / BOOK_API_KEY / BOOK_MODEL</code>；<code>/api/demo</code> 返回 4 轮轨迹</td></tr><tr><td><code>main.py --env ../travel-agent-ch02/.env</code></td><td>成功，<code>runs/20261227-104010-601946</code>，3 轮模型 / 6 次工具</td></tr><tr><td>复制 <code>.env</code> 后重启 <code>--server</code></td><td><code>/api/status</code> <code>ready: True</code>；<code>/api/run</code> 成功，3 轮模型 / 6 次工具 / 12 条来源，输出 <code>runs/20261227-104326-561423</code></td></tr><tr><td>一次上游模型服务瞬时异常</td><td>返回 500，但 <code>finally</code> 保留 <code>runs/20261227-104129-739320/messages.json</code>（10 条消息）；随后同任务复测成功</td></tr></tbody></table>
+<p>实测中修复了 <code>travel_agent/server.py</code> 重构导入遗漏 <code>load_config</code> 导致的 <code>/api/run</code> 500 <code>NameError</code>，并新增 <code>tests/test_server.py::test_run_endpoint_with_config</code> 回归用例。当前自测为 35/35 单元测试 × 3 轮与 13/13 静态扫描。</p>
+<h2>6. 排障清单</h2>
+<table><thead><tr><th>现象</th><th>原因与处理</th></tr></thead><tbody><tr><td><code>配置不完整，请在 .env 中填写：...</code></td><td>四项必需配置缺项；检查 <code>--env</code> 路径、文件拼写，或已有环境变量是否为空</td></tr><tr><td><code>指定的 .env 文件不存在：...</code></td><td><code>--env</code> 的相对路径是相对当前工作目录解析的，先 <code>cd</code> 到项目根目录</td></tr><tr><td><code>/api/run</code> 返回 412 <code>missing</code></td><td>Web 服务按默认路径找 <code>.env</code>，<code>--env</code> 不影响它；把文件放到项目根目录并重启</td></tr><tr><td><code>/api/run</code> 返回 500</td><td>查看响应体中的异常类型；上游模型/搜索服务异常属瞬时错误，<code>runs/&lt;时间戳&gt;/</code> 已保留轨迹</td></tr><tr><td>端口已被占用</td><td>服务可能已在运行直接访问即可，或 <code>--port</code> 换端口</td></tr><tr><td>前端改动 A.md / B.md 后命令行未生效</td><td><code>/api/docs</code> 写入 <code>documents/</code>；<code>--docs</code> 指定其他目录时会覆盖，不传则用 <code>documents/</code></td></tr><tr><td>密钥出现在日志或前端</td><td>不应发生；<code>config_status()</code> 只返回变量名，工具异常经脱敏处理。若发现请按安全问题处理</td></tr></tbody></table>
+<h2>7. 相关文件</h2>
+<table><thead><tr><th>文件</th><th>作用</th></tr></thead><tbody><tr><td><code>main.py</code></td><td>参数解析、<code>--server</code> 与命令行运行分支</td></tr><tr><td><code>travel_agent/model_client.py</code></td><td><code>_find_env_file</code> / <code>_load_env</code> / <code>load_config</code> / <code>config_status</code></td></tr><tr><td><code>travel_agent/harness.py</code></td><td><code>run_once</code>、轨迹与来源整理、运行留痕</td></tr><tr><td><code>travel_agent/server.py</code></td><td><code>create_server</code>、<code>/api/*</code> 接口、端口占用提示</td></tr><tr><td><code>.env.example</code></td><td>四项配置模板</td></tr><tr><td><code>README.md</code></td><td>快速开始与五节结构说明</td></tr><tr><td><code>tests/test_server.py</code></td><td><code>/api/run</code> 等接口回归测试</td></tr></tbody></table>
+</main></body></html>
