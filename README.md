@@ -2,9 +2,9 @@
 
 《How Agentic》第 1 章 1.3 节的可运行复现：程序组织上下文并调用模型，模型自主决定何时读取本地资料、何时检索网页，程序执行工具并把结果写回消息，逐轮推进直至生成可溯源的行程方案。
 
-`agent_loop(messages, model, run_tool)` 构成最小闭环；Python 核心 + 原生 HTML 前端，运行时零第三方依赖。
+`agent_loop(messages, model, run_tool)` 构成最小闭环；按第 2~4 章相同的模块方式组织代码，Python 核心 + 原生 HTML 前端，运行时零第三方依赖。
 
-**获取代码**：本仓库公开可下载，可直接 `git clone https://github.com/zhuligu/how-agentic-travel-assistant.git`，或在 GitHub 仓库页面点击「Code → Download ZIP」。配套文章见同系列公众号推文。
+**获取代码**：本仓库公开可下载，可直接 `git clone https://github.com/zhuligu/how-agentic-travel-assistant-ch01.git`，或在 GitHub 仓库页面点击「Code → Download ZIP」。配套文章见同系列公众号推文。
 学习手册：github.com/datawhalechina/how-agentic
 
 ## 快速开始
@@ -21,6 +21,7 @@ python3 -X utf8 -m travel_agent.server --port 8765
 ```bash
 python3 -X utf8 main.py
 python3 -X utf8 main.py --task "读取 A.md 与 B.md，安排成都三日游" --docs ./my_docs
+python3 -X utf8 main.py --server --port 8765
 python3 -X utf8 tests/run_selftest.py                             # unittest + 静态合规扫描，生成 test_report.html
 ```
 
@@ -34,15 +35,17 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 
 ## 本章新增了什么
 
+模块划分与第 2~4 章保持一致：`loop.py`、`model_client.py`、`registry.py`、`documents.py`、`search.py`、`harness.py`、`server.py`、`demo.py`，`agent_loop` 与工具实现彻底解耦。
+
 | 组件 | 位置 | 作用 |
 | --- | --- | --- |
-| `agent_loop` | `travel_agent/core.py` | 最小行动循环，按 `MAX_MODEL_CALLS` 逐轮调用模型、执行工具并写回结果 |
-| `TOOLS` / `SYSTEM` | `travel_agent/core.py` | 两个内置工具的 JSON Schema 与系统指导，定义边界与溯源要求 |
-| `run_tool` | `travel_agent/core.py` | 分发 `read_document` / `search_web`，在工具函数内部复核路径白名单与预算 |
-| `read_document` | `travel_agent/core.py` | 读取资料目录内 UTF-8 文本，拒绝越界路径 |
-| `search_web` | `travel_agent/core.py` | 调用 Tavily 检索网页，返回标题/链接/摘要，摘要截断 1500 字符 |
-| `load_config` / `config_status` | `travel_agent/core.py` | 读取并校验 `.env`，向前端暴露配置状态 |
-| `summarize_trace` | `travel_agent/core.py` | 从完整消息中整理执行轨迹，供前端还原 |
+| `agent_loop` | `travel_agent/loop.py` | 最小行动循环，只依赖 `model(messages)` 与 `run_tool(call)`，按 `tool_call_id` 写回结果 |
+| `load_config` / `config_status` / `call_model` | `travel_agent/model_client.py` | 读取四项 `.env` 配置、禁止重定向、调用兼容 Chat Completions 的接口 |
+| `ToolRegistry` / `validate` | `travel_agent/registry.py` | 统一保存工具说明、JSON Schema 参数规则、执行函数与调用预算 |
+| `read_document` / `register_documents` | `travel_agent/documents.py` | 读取资料目录内 UTF-8 文本，`is_relative_to` 复核路径范围 |
+| `search_web` / `make_search_client` | `travel_agent/search.py` | 调用 Tavily 检索网页，返回标题/链接/摘要，摘要截断 1500 字符，异常脱敏 |
+| `SYSTEM` / `TASK` / `TOOLS` / `run_once` | `travel_agent/harness.py` | 组装两个工具与循环、生成初始消息、整理轨迹与来源、保存运行留痕 |
+| `summarize_trace` / `collect_sources` | `travel_agent/harness.py` | 按 `tool_call_id` 还原执行轨迹；来源链接只取自实际执行的搜索结果 |
 | `server` | `travel_agent/server.py` | 本地 Web API（`/api/status`、`/api/demo`、`/api/run`、`/api/docs`、`/api/runs`） |
 | `agent_spec.yaml` | 根目录 | 能力、流程、工具、限额、边界与验收标准的规格真相源 |
 
@@ -60,7 +63,7 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 
 | 工具 | 用途 | 参数 | 依赖 | 失败兜底 |
 | --- | --- | --- | --- | --- |
-| `read_document` | 读取资料目录内 UTF-8 文本 | `name`（相对路径） | 无 | 返回 `ok=false` 及原因，由模型调整路径 |
+| `read_document` | 读取资料目录内 UTF-8 文本 | `name`（相对路径） | 无 | 返回 `ok=false` 与 `path_out_of_scope` / `file_not_found`，由模型调整路径 |
 | `search_web` | 检索网页，返回标题/链接/摘要 | `query`（1~200 字符） | Tavily API | 次数用尽或异常时返回脱敏提示，不回传含密钥的原始异常 |
 
 调用限额与文档一致：模型调用 ≤ 6 轮、工具调用 ≤ 8 次、网页搜索 ≤ 4 次、单次搜索 ≤ 3 条结果、摘要截断 1500 字符。如安装 `python-dotenv` / `tavily-python`，代码会自动优先使用官方 SDK（见 `requirements.txt`）。
@@ -70,7 +73,9 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 每次运行生成 `runs/<时间戳>/`：
 
 - `messages.json` —— 完整会话历史与工具结果，前端「执行轨迹」直接由它还原
+- `trace.json` —— 按 `tool_call_id` 关联的逐轮轨迹，附带登记表记录的校验与执行阶段
 - `answer.md` —— 最终回复文本
+- `documents/` —— 本次运行的 A.md / B.md 快照
 
 ## 前端能力
 
@@ -87,4 +92,4 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 不回答与旅行规划无关的问题，越界时回复「该需求超出旅行规划助手的范围，我只负责依据资料与公开信息制定行程建议」；信息不足时回复「该信息需核实，请在出发前通过官方渠道确认；我不代为预约或声称已确认当天开放情况」。
 提示词与代码层约束不能替代平台侧网关、沙箱与权限体系；密钥仅由服务端 `.env` 注入，前端与日志均不接触真实密钥。
 
-维护说明：要修改这个 Agent，请改 `agent_spec.yaml` 后同步更新 `travel_agent/core.py` 中的 `SYSTEM` / `TOOLS` 与限额常量，并重跑 `python3 -X utf8 tests/run_selftest.py`，确认 `test_report.html` 中 pass^k 与静态扫描全过。自测中的六维分数仅为工程初筛，真实模型输出质量需在配置 `.env` 后人工校准。
+维护说明：要修改这个 Agent，请改 `agent_spec.yaml` 后同步更新 `travel_agent/harness.py` 中的 `SYSTEM` / `TASK` 与 `loop.py` / `registry.py` / `search.py` 中的限额常量，并重跑 `python3 -X utf8 tests/run_selftest.py`，确认 `test_report.html` 中 pass^k 与静态扫描全过。自测中的六维分数仅为工程初筛，真实模型输出质量需在配置 `.env` 后人工校准。
