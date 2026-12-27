@@ -79,7 +79,7 @@ workflow:
     fallback: 前端未配置时进入演示模式，展示明确标注的静态样例，不发起真实检索
   - step: 2
     name: 模型调用
-    action: 以 messages + TOOLS + tool_choice=auto 调用兼容 OpenAI Chat Completions 的接口
+    action: 以 messages + registry.definitions() + tool_choice=auto 调用兼容 OpenAI Chat Completions 的接口
     branch: finish_reason 为 stop/tool_calls → 继续；其他 → 拒绝当作正常输出
     fallback: 网络/HTTP/额度异常 → 抛出明确中文错误，不把原始请求信息回传模型
   - step: 3
@@ -238,9 +238,9 @@ context_budget:
   max_model_calls: 6
   tool_result_cap: "每条搜索摘要截断至 1500 字符，每次最多 3 条"
 portability:
-  exit_code: 全部源码为单目录 Python + 静态 HTML，可直接复制迁移
+  exit_code: 全部源码为模块化 Python 包（loop/model_client/registry/documents/search/harness/server）+ 单文件静态 HTML，可直接复制迁移
 platform:
   lockin_risk: 低；模型接口兼容 OpenAI Chat Completions，搜索走 Tavily REST API
 governance:
   permission_mode: 用户本地 .env 注入密钥，代码与前端均不接触真实密钥
-  audit_trail: 每次运行在 runs/<时间戳>/ 保留 answer.md 与 messages.json
+  audit_trail: 每次运行在 runs/<时间戳>/ 保留 answer.md、messages.json、trace.json 与 documents/ 资料快照
