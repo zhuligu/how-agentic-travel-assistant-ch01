@@ -27,6 +27,8 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 
 `.env` 支持放在本目录或上一级目录；也可用 `--env` 指定路径。四项配置中 `BOOK_BASE_URL` 需兼容 OpenAI Chat Completions，`BOOK_MODEL` 需支持 Function Calling。
 
+`--server` 与 `--env` 的完整用法、配置查找顺序、组合边界与排障清单见 [CLI_GUIDE.md](CLI_GUIDE.md)（另有 [HTML 版](CLI_GUIDE.html) 便于预览）。
+
 真实提问示例：
 
 - 「读取 A.md 中的旅行偏好和 B.md 中的行程约束，搜索相关资料，为我安排杭州两日游。给出路线、交通建议、预算估算和需确认的事项，并附实际搜索所得的来源链接。」
