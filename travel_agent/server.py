@@ -14,14 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from .core import (
-    ROOT,
-    TASK,
-    config_status,
-    load_config,
-    run_once,
-    summarize_trace,
-)
+from .harness import ROOT, TASK, config_status, run_once, summarize_trace
 from .demo import DEMO_ANSWER, DEMO_NOTICE, DEMO_TRACE
 
 WEB_DIR = ROOT / "web"
