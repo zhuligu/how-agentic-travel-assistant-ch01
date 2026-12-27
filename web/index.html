@@ -50,7 +50,11 @@
   }
   .toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .wrap { max-width: 1440px; margin: 0 auto; padding: 20px 28px 36px; }
-  .layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+  .layout > .card { margin-top: 0; }
+  .docs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 16px; align-items: start; }
+  .docs-grid .field-group + .field-group { margin-top: 0; }
+  .docs-grid textarea { min-height: 220px; }
   .card {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
     box-shadow: var(--shadow); overflow: hidden;
@@ -151,6 +155,10 @@
   .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(15,118,110,.25); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } .wrap { padding: 14px; } header { padding: 16px; } }
+  @media (max-width: 760px) {
+    .docs-grid { grid-template-columns: 1fr; }
+    .docs-grid .field-group + .field-group { margin-top: 14px; }
+  }
 </style>
 </head>
 <body>
@@ -188,14 +196,14 @@
   </section>
 
   <div class="layout">
-    <!-- 左栏：资料 -->
-    <div>
-      <section class="card">
-        <div class="card-head">
-          <h2>本地资料（模型按需读取）</h2>
-          <span class="hint">对应 documents/A.md、B.md</span>
-        </div>
-        <div class="card-body">
+    <!-- 上：本地资料 -->
+    <section class="card">
+      <div class="card-head">
+        <h2>本地资料（模型按需读取）</h2>
+        <span class="hint">对应 documents/A.md、B.md</span>
+      </div>
+      <div class="card-body">
+        <div class="docs-grid">
           <div class="field-group">
             <label class="field" for="docA">A.md · 旅行偏好</label>
             <textarea id="docA" spellcheck="false"></textarea>
@@ -205,10 +213,10 @@
             <textarea id="docB" spellcheck="false"></textarea>
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
-    <!-- 右栏：结果展示 -->
+    <!-- 下：结果展示 -->
     <section class="card">
       <div class="card-head">
         <h2>规划结果</h2>
