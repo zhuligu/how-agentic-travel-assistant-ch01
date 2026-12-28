@@ -100,4 +100,4 @@ python3 -X utf8 tests/run_selftest.py                             # unittest + �
 
 已实测：命令行 `--env` 与 Web `/api/run` 均可完成真实规划（3 轮模型调用 / 6 次工具调用 / 12 条来源链接），轨迹与文档 1.3.4 的四次调用示例一致；异常中断时 `finally` 仍保留 `messages.json` 与 `trace.json`。
 
-文档索引：`CLI_GUIDE.md`（`--server` / `--env` 用法与排障）、`agent_spec.yaml`（规格真相源）、`README.md`（本文）。
+文档索引：`CODE_GUIDE.md`（Python 后端代码详解，按教材第 1 章脉络逐模块拆解，不含前端）、`CLI_GUIDE.md`（`--server` / `--env` 用法与排障）、`agent_spec.yaml`（规格真相源）、`README.md`（本文）。
